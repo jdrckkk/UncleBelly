@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Uncle Belly — Shift Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0F1012;
+      --surface: #1A1C1F;
+      --surface2: #242629;
+      --border: #2E3035;
+      --primary: #FF453A;
+      --green: #30D158;
+      --red: #FF453A;
+      --blue: #0A84FF;
+      --text: #F0F0F0;
+      --muted: #888C94;
+      --dim: #4A4D54;
+      --r: 14px;
+      --rs: 8px;
+    }
+
+    html,
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Nunito', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    #app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* HEADER */
+    .hdr {
+      padding: 16px 18px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 60;
+    }
+
+    .logo {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo img {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+
+    .logo em {
+      color: var(--primary);
+      font-style: normal;
+    }
+
+    .shift-pill {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .4
+      }
+    }
+
+    /* NAV */
+    .nav {
+      display: flex;
+      padding: 12px 18px 0;
+      gap: 5px;
+    }
+
+    .nav-btn {
+      flex: 1;
+      padding: 9px 2px;
+      border: none;
+      border-radius: var(--rs);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      font-family: 'Nunito', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      transition: all .15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .nav-btn .ni {
+      font-size: 15px;
+    }
+
+    .nav-btn.active {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .nav-btn.done {
+      background: var(--surface2);
+      color: var(--green);
+      border: 1px solid #1B3D22;
+    }
+
+    .nav-btn:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    /* SCREEN */
+    .screen {
+      display: none;
+      flex: 1;
+      padding: 14px 18px 110px;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    /* LABELS */
+    .slabel {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--primary);
+      margin: 18px 0 8px;
+    }
+
+    .slabel:first-child {
+      margin-top: 2px;
+    }
+
+    /* ITEM CARD */
+    .icard {
+      background: var(--surface);
+      border-radius: var(--r);
+      padding: 12px 14px;
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .iinfo {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .iname {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .iprice {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .qctrl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .qbtn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform .1s;
+    }
+
+    .qbtn:active {
+      transform: scale(.85);
+    }
+
+    .qbtn.m {
+      background: var(--surface2);
+      color: var(--muted);
+    }
+
+    .qbtn.p {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .qval {
+      width: 32px;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 800;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .qval.nz {
+      color: var(--primary);
+    }
+
+    /* PIZZA GRID */
+    .pizza-grid {
+      background: var(--surface);
+      border-radius: var(--r);
+      overflow: hidden;
+      margin-bottom: 7px;
+    }
+
+    .pizza-hdr {
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .pizza-sizes {
+      display: flex;
+      gap: 4px;
+    }
+
+    .pizza-size-badge {
+      background: var(--surface2);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .pizza-item {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pizza-item:last-child {
+      border-bottom: none;
+    }
+
+    .pizza-item-name {
+      padding: 8px 14px 4px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .pizza-sizes-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 0 14px 8px;
+    }
+
+    .pizza-size-ctrl {
+      background: var(--surface2);
+      border-radius: var(--rs);
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .psz-label {
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: .3px;
+    }
+
+    .psz-price {
+      font-size: 9px;
+      color: var(--dim);
+      font-family: 'Inter', sans-serif;
+    }
+
+    .psz-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .psz-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .psz-btn.m {
+      background: var(--border);
+      color: var(--muted);
+    }
+
+    .psz-btn.p {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .psz-val {
+      width: 18px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .psz-val.nz {
+      color: var(--primary);
+    }
+
+    /* BOTTOM BAR */
+    .bbar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 50;
+    }
+
+    .bbar-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .bbar-amt {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--primary);
+      font-family: 'Inter', sans-serif;
+    }
+
+    .proc-btn {
+      background: var(--primary);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 11px;
+      padding: 11px 20px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: opacity .2s;
+    }
+
+    .proc-btn:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    /* CASHOUT */
+    .var-box {
+      background: var(--surface);
+      border-radius: var(--r);
+      padding: 22px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .var-lbl {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .var-num {
+      font-size: 52px;
+      font-weight: 900;
+      font-family: 'Inter', sans-serif;
+      line-height: 1;
+    }
+
+    .var-num.bal {
+      color: var(--green);
+    }
+
+    .var-num.short {
+      color: var(--red);
+    }
+
+    .var-num.over {
+      color: var(--blue);
+    }
+
+    .var-status {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 7px;
+    }
+
+    .co-row {
+      background: var(--surface);
+      border-radius: var(--r);
+      padding: 14px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .co-lbl {
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .co-lbl span {
+      font-size: 18px;
+    }
+
+    .co-iwrap {
+      position: relative;
+    }
+
+    .co-iwrap .ps {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .co-inp {
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px 9px 26px;
+      font-size: 17px;
+      font-weight: 800;
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      width: 140px;
+      text-align: right;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    .co-inp:focus {
+      border-color: var(--primary);
+    }
+
+    .sum-tbl {
+      background: var(--surface);
+      border-radius: var(--r);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .sum-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sum-row:last-child {
+      border-bottom: none;
+    }
+
+    .sum-row.ttl {
+      background: var(--surface2);
+      font-weight: 800;
+    }
+
+    .sum-k {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .sum-row.ttl .sum-k {
+      color: var(--text);
+    }
+
+    .sum-v {
+      font-size: 13px;
+      font-weight: 700;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* STAFF INPUT */
+    .staff-row {
+      background: var(--surface);
+      border-radius: var(--r);
+      padding: 14px;
+      margin-bottom: 8px;
+    }
+
+    .staff-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .staff-inp {
+      width: 100%;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: 'Nunito', sans-serif;
+      color: var(--text);
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    .staff-inp:focus {
+      border-color: var(--primary);
+    }
+
+    .submit-btn {
+      width: 100%;
+      background: var(--primary);
+      color: #FFFFFF;
+      border: none;
+      border-radius: var(--r);
+      padding: 15px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: opacity .2s;
+    }
+
+    .submit-btn:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    /* INVENTORY */
+    .inv-card {
+      background: var(--surface);
+      border-radius: var(--r);
+      padding: 14px;
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .inv-l {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .inv-ico {
+      font-size: 22px;
+    }
+
+    .inv-n {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .inv-u {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .inv-r {
+      text-align: right;
+    }
+
+    .inv-q {
+      font-size: 24px;
+      font-weight: 900;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .inv-q.ok {
+      color: var(--green);
+    }
+
+    .inv-q.low {
+      color: var(--red);
+    }
+
+    .inv-d {
+      font-size: 10px;
+      color: var(--red);
+      margin-top: 1px;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .inv-edit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border-radius: var(--r);
+      padding: 12px 14px;
+      margin-bottom: 7px;
+    }
+
+    .inv-edit-inp {
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 16px;
+      font-weight: 800;
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      width: 90px;
+      text-align: right;
+      outline: none;
+    }
+
+    .inv-edit-inp:focus {
+      border-color: var(--primary);
+    }
+
+    .save-inv-btn {
+      width: 100%;
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 13px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    /* LOG */
+    .log-card {
+      background: var(--surface);
+      border-radius: var(--r);
+      padding: 14px;
+      margin-bottom: 8px;
+    }
+
+    .log-hdr {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .log-shift {
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .log-time {
+      font-size: 10px;
+      color: var(--muted);
+      font-family: 'Inter', sans-serif;
+    }
+
+    .log-stats {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+
+    .log-sl {
+      font-size: 9px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .4px;
+    }
+
+    .log-sv {
+      font-size: 14px;
+      font-weight: 800;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .log-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .log-tag {
+      background: var(--surface2);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .dl-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* SUCCESS */
+    .success-wrap {
+      padding: 40px 20px;
+      text-align: center;
+    }
+
+    .s-ico {
+      font-size: 60px;
+      margin-bottom: 14px;
+    }
+
+    .s-title {
+      font-size: 26px;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+
+    .s-sub {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .s-btns {
+      margin-top: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .s-btn-y {
+      background: var(--primary);
+      color: #FFFFFF;
+      border: none;
+      border-radius: var(--r);
+      padding: 14px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .s-btn-g {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 14px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* EMPTY */
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+
+    .empty .eico {
+      font-size: 36px;
+      margin-bottom: 10px;
+    }
+
+    .empty p {
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    /* MODAL */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .7);
+      z-index: 200;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-bg.hidden {
+      display: none;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      padding: 24px 20px 40px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    .modal-close {
+      float: right;
+      background: var(--surface2);
+      border: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    ::-webkit-scrollbar {
+      width: 0;
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      * {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <header class="hdr">
+      <div class="logo"><img src="logo.jpg" alt="Uncle Belly Logo">Uncle <em>Belly</em></div>
+      <div class="shift-pill"><span class="dot"></span><span id="hdrShift">Shift 1</span></div>
+    </header>
+    <nav class="nav">
+      <button class="nav-btn active" id="nTally" onclick="go('tally')">Tally</button>
+      <button class="nav-btn" id="nCashout" onclick="go('cashout')" disabled>Cashout</button>
+      <button class="nav-btn" id="nInv" onclick="go('inv')">Stock</button>
+      <button class="nav-btn" id="nLog" onclick="go('log')">Log</button>
+    </nav>
+
+    <!-- TALLY -->
+    <section class="screen active" id="sTally">
+      <div id="tallyContent"></div>
+    </section>
+
+    <!-- CASHOUT -->
+    <section class="screen" id="sCashout">
+      <div class="var-box">
+        <div class="var-lbl">Variance</div>
+        <div class="var-num bal" id="varNum">₱0.00</div>
+        <div class="var-status" id="varStatus" style="color:var(--muted)">Enter remittance to check</div>
+      </div>
+      <div class="slabel">Remittance</div>
+      <div class="co-row">
+        <div class="co-lbl">Cash Collected</div>
+        <div class="co-iwrap"><span class="ps">₱</span><input class="co-inp" id="cashInp" type="number" min="0"
+            placeholder="0" oninput="calcVar()"></div>
+      </div>
+      <div class="co-row">
+        <div class="co-lbl">GCash Collected</div>
+        <div class="co-iwrap"><span class="ps">₱</span><input class="co-inp" id="gcashInp" type="number" min="0"
+            placeholder="0" oninput="calcVar()"></div>
+      </div>
+      <div class="slabel">Summary</div>
+      <div class="sum-tbl">
+        <div class="sum-row"><span class="sum-k">Expected Sales</span><span class="sum-v" id="sumExp">₱0.00</span></div>
+        <div class="sum-row"><span class="sum-k">Cash</span><span class="sum-v" id="sumCash">₱0.00</span></div>
+        <div class="sum-row"><span class="sum-k">GCash</span><span class="sum-v" id="sumGcash">₱0.00</span></div>
+        <div class="sum-row ttl"><span class="sum-k">Total Remitted</span><span class="sum-v" id="sumTotal">₱0.00</span>
+        </div>
+      </div>
+      <div class="slabel">Shift Info</div>
+      <div class="staff-row">
+        <div class="staff-lbl">Reported By (Staff Name)</div>
+        <input class="staff-inp" id="staffName" type="text" placeholder="e.g. Jenn">
+      </div>
+      <div class="staff-row">
+        <div class="staff-lbl">Shift</div>
+        <select class="staff-inp" id="shiftLabel">
+          <option>First Shift</option>
+          <option>Second Shift</option>
+          <option>Third Shift</option>
+          <option>Closing Shift</option>
+        </select>
+      </div>
+      <button class="submit-btn" onclick="submitShift()">Submit & Export Shift Report ✓</button>
+    </section>
+
+    <!-- INVENTORY -->
+    <section class="screen" id="sInv">
+      <div id="invContent"></div>
+    </section>
+
+    <!-- LOG -->
+    <section class="screen" id="sLog">
+      <div id="logContent"></div>
+    </section>
+
+    <!-- SUCCESS -->
+    <section class="screen" id="sSuccess">
+      <div class="success-wrap">
+        <div class="s-ico" style="color:var(--green)">✓</div>
+        <div class="s-title">Shift Submitted!</div>
+        <div class="s-sub" id="successMsg"></div>
+        <div class="s-btns">
+          <button class="s-btn-y" id="dlBtn" onclick="downloadLastXlsx()">Download Shift Report (.xlsx)</button>
+          <button class="s-btn-g" onclick="go('inv')">View Updated Inventory</button>
+          <button class="s-btn-g" onclick="startNew()">Start Next Shift</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM BAR -->
+    <div class="bbar" id="bbar">
+      <div>
+        <div class="bbar-label">Expected Sales</div>
+        <div class="bbar-amt" id="bbarAmt">₱0</div>
+      </div>
+      <button class="proc-btn" id="procBtn" onclick="toCashout()" disabled>Proceed →</button>
+    </div>
+  </div>
+
+  <script>
+    // ══════════════════════════════════════════
+    // MENU DATA
+    // ══════════════════════════════════════════
+    const MENU = [
+      {
+        cat: "SULIT MEALS", items: [
+          { id: "reg_burger", name: "Regular Burger", price: 40 },
+          { id: "cheeseburger", name: "Cheese Burger", price: 50 },
+          { id: "egg_sand", name: "Egg Sandwich", price: 45 },
+          { id: "eggbacon", name: "Egg-Bacon Sandwich", price: 70 },
+        ]
+      },
+      {
+        cat: "BURGER MEALS", items: [
+          { id: "deluxe", name: "Deluxe Burger", price: 70 },
+          { id: "aloha", name: "Aloha Burger", price: 85 },
+          { id: "meaty", name: "Meaty Burger", price: 99 },
+          { id: "supreme", name: "Supreme Burger", price: 99 },
+        ]
+      },
+      {
+        cat: "HOTDOG & SAUSAGES", items: [
+          { id: "hotdog_sand", name: "Hotdog Sandwich", price: 40 },
+          { id: "hungarian", name: "Hungarian Sausage", price: 65 },
+          { id: "kingdog", name: "Kingdog Sandwich", price: 60 },
+          { id: "cheesey_king", name: "Cheesy Kingdog", price: 70 },
+        ]
+      },
+      {
+        cat: "FRIES & CHEESTIX", items: [
+          { id: "fries_combo", name: "Fries Combo", price: 50 },
+          { id: "chstx_combo", name: "Cheestix Combo", price: 50 },
+          { id: "all_fries", name: "All Fries", price: 50 },
+          { id: "all_chstx", name: "All Cheestix", price: 50 },
+        ]
+      },
+      {
+        cat: "SILOG MEALS", items: [
+          { id: "tapsilog", name: "Tapsilog", price: 65 },
+          { id: "tocilog", name: "Tocilog", price: 65 },
+          { id: "porksilog", name: "Porksilog", price: 75 },
+          { id: "chixsilog", name: "Chixsilog", price: 75 },
+          { id: "hotsilog", name: "Hotsilog", price: 60 },
+          { id: "bacon_silog", name: "Bacon Silog", price: 65 },
+        ]
+      },
+      {
+        cat: "RICE MEALS", items: [
+          { id: "shanghai_rice", name: "Shanghai Rice", price: 60 },
+          { id: "hungarian_rice", name: "Hungarian Rice", price: 65 },
+          { id: "burgersteak", name: "Burgersteak", price: 70 },
+          { id: "grilled_liempo", name: "Grilled Liempo", price: 85 },
+          { id: "lechon_belly", name: "Lechon Belly", price: 85 },
+          { id: "porkbelly_sisig", name: "Porkbelly Sisig", price: 90 },
+        ]
+      },
+      {
+        cat: "DIMSUM", items: [
+          { id: "siomai_sm", name: "Siomai (₱20)", price: 20 },
+          { id: "siomai_lg", name: "Siomai (₱30)", price: 30 },
+        ]
+      },
+      {
+        cat: "INDIVIDUAL ADD-ONS", items: [
+          { id: "xtra_rice", name: "Extra Rice", price: 15 },
+          { id: "xtra_halfrice", name: "Extra Half-Rice", price: 10 },
+          { id: "xtra_bigpatty", name: "Extra Big Patties", price: 45 },
+          { id: "xtra_smpatty", name: "Extra Small Patties", price: 15 },
+          { id: "xtra_egg", name: "Extra Fried Egg", price: 15 },
+          { id: "xtra_mushroom", name: "Extra Mushroom", price: 15 },
+          { id: "xtra_ham", name: "Extra Ham", price: 15 },
+          { id: "xtra_halfhung", name: "Extra Half-Hungarian", price: 25 },
+          { id: "xtra_bacon20", name: "Extra Bacon 20g", price: 15 },
+          { id: "xtra_cheese_sl", name: "Extra Sliced Cheese", price: 5 },
+          { id: "xtra_cheesesauce", name: "Extra Cheese Sauce", price: 5 },
+          { id: "xtra_veggies", name: "Extra Vegetables", price: 5 },
+          { id: "xtra_tj_reg", name: "Extra TJ Regular", price: 15 },
+          { id: "xtra_tj_jumbo", name: "TJ Jumbo Extra", price: 35 },
+          { id: "xtra_hungarian", name: "Hungarian Extra", price: 50 },
+          { id: "xtra_tapa", name: "Tapa Extra", price: 40 },
+          { id: "xtra_tocino", name: "Tocino Extra", price: 40 },
+          { id: "xtra_porkchop", name: "Porkchop Extra", price: 50 },
+          { id: "xtra_chicken", name: "Chicken Extra", price: 50 },
+          { id: "xtra_bacon60", name: "Bacon 60g Extra", price: 40 },
+          { id: "xtra_shanghai", name: "Shanghai Extra", price: 45 },
+          { id: "xtra_yumburgst", name: "Yumburgersteak Extra", price: 55 },
+          { id: "xtra_grill_liem", name: "Grilled Liempo Extra", price: 70 },
+          { id: "xtra_lechon", name: "Lechon Belly Extra", price: 70 },
+          { id: "xtra_sisig", name: "Porkbelly Sisig Extra", price: 75 },
+        ]
+      },
+      {
+        cat: "BEVERAGES", items: [
+          { id: "ga_soda", name: "Green Apple Soda", price: 69 },
+          { id: "straw_soda", name: "Strawberry Soda", price: 69 },
+          { id: "coke_mismo", name: "Coke Mismo", price: 25 },
+          { id: "sprite_mismo", name: "Sprite Mismo", price: 25 },
+          { id: "royal_mismo", name: "Royal Mismo", price: 25 },
+          { id: "mtn_dew", name: "Mountain Dew", price: 25 },
+          { id: "c2_solo", name: "C2 Solo", price: 20 },
+          { id: "mineral", name: "Mineral Water", price: 15 },
+        ]
+      },
+    ];
+
+    // Pizza tiers
+    const PIZZA = [
+      {
+        tier: "CLASSIC PIZZA — Tier 1", prices: { M: 140, L: 190, XL: 260, Family: 450 }, items: [
+          "All Cheese", "Hawaiian", "Ham & Cheese", "Pepperoni", "Cheesy Garlic"
+        ]
+      },
+      {
+        tier: "CLASSIC PIZZA — Tier 2", prices: { M: 180, L: 250, XL: 340, Family: 550 }, items: [
+          "Super Overload", "Tuna Delight", "Creamy Spinach", "Garlic Shrimp", "All Bacon"
+        ]
+      },
+    ];
+
+    // ══════════════════════════════════════════
+    // STATE & DB (localStorage)
+    // ══════════════════════════════════════════
+    const DB_KEY = 'uncleBelly_v3';
+    function loadDB() {
+      try {
+        const r = localStorage.getItem(DB_KEY);
+        if (r) {
+          const parsed = JSON.parse(r);
+          if (parsed.inventory && parsed.inventory.rice) {
+            delete parsed.inventory.rice;
+          }
+          return parsed;
+        }
+      } catch (e) { }
+      return {
+        shiftNum: 1,
+        log: [],
+        inventory: buildDefaultInv()
+      };
+    }
+    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
+    function buildDefaultInv() {
+      return {
+        eggs: { name: "Eggs", unit: "pcs", icon: "🥚", qty: 60, low: 10 },
+        buns: { name: "Buns", unit: "pcs", icon: "𫛛", qty: 60, low: 10 },
+        patties_sm: { name: "Small Patties", unit: "pcs", icon: "🍔", qty: 40, low: 10 },
+        patties_lg: { name: "Big Patties", unit: "pcs", icon: "🍔", qty: 30, low: 8 },
+        hotdog: { name: "Hotdogs", unit: "pcs", icon: "🌭", qty: 30, low: 8 },
+        hungarian_s: { name: "Hungarian Sausage", unit: "pcs", icon: "🥩", qty: 30, low: 8 },
+        fries: { name: "Fries Portions", unit: "pcs", icon: "🍟", qty: 40, low: 10 },
+        cheestix: { name: "Cheestix Portions", unit: "pcs", icon: "🧀", qty: 40, low: 10 },
+        tapa: { name: "Tapa", unit: "pcs", icon: "🥩", qty: 20, low: 5 },
+        tocino: { name: "Tocino", unit: "pcs", icon: "🥓", qty: 20, low: 5 },
+        pork: { name: "Pork Portions", unit: "pcs", icon: "🐷", qty: 20, low: 5 },
+        chicken: { name: "Chicken", unit: "pcs", icon: "🍗", qty: 20, low: 5 },
+        bacon: { name: "Bacon Strips", unit: "pcs", icon: "🥓", qty: 30, low: 8 },
+        lechon: { name: "Lechon Belly", unit: "pcs", icon: "🍖", qty: 15, low: 5 },
+        liempo: { name: "Liempo", unit: "pcs", icon: "🍖", qty: 15, low: 5 },
+        sisig: { name: "Porkbelly Sisig", unit: "pcs", icon: "🍖", qty: 15, low: 5 },
+        shanghai: { name: "Shanghai", unit: "pcs", icon: "🍢", qty: 20, low: 5 },
+        burgersteak: { name: "Burgersteak", unit: "pcs", icon: "🍔", qty: 20, low: 5 },
+        siomai: { name: "Siomai", unit: "pcs", icon: "🥟", qty: 50, low: 10 },
+        pizza_dough: { name: "Pizza Dough", unit: "pcs", icon: "🍕", qty: 20, low: 5 },
+        coke_mismo: { name: "Coke Mismo", unit: "btl", icon: "🥤", qty: 24, low: 6 },
+        sprite_mismo: { name: "Sprite Mismo", unit: "btl", icon: "🥤", qty: 24, low: 6 },
+        royal_mismo: { name: "Royal Mismo", unit: "btl", icon: "🥤", qty: 24, low: 6 },
+        mtn_dew: { name: "Mountain Dew", unit: "btl", icon: "🥤", qty: 24, low: 6 },
+        mineral: { name: "Mineral Water", unit: "btl", icon: "💧", qty: 30, low: 8 },
+        c2: { name: "C2", unit: "btl", icon: "🍵", qty: 24, low: 6 },
+      };
+    }
+
+    let DB = loadDB();
+    let QTY = {}; // live tally
+    let PZZ = {}; // pizza qtys: key = "tierIdx_itemName_size"
+    let lastXlsxData = null;
+
+    // ══════════════════════════════════════════
+    // HELPERS
+    // ══════════════════════════════════════════
+    const P = n => '₱' + parseFloat(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function getExpectedSales() {
+      let t = 0;
+      MENU.forEach(c => c.items.forEach(i => { t += (QTY[i.id] || 0) * i.price; }));
+      PIZZA.forEach((tier, ti) => tier.items.forEach(name => {
+        ['M', 'L', 'XL', 'Family'].forEach(sz => {
+          const k = `${ti}_${name}_${sz}`;
+          t += (PZZ[k] || 0) * tier.prices[sz];
+        });
+      }));
+      return t;
+    }
+
+    function getTotalSold() {
+      let n = 0;
+      MENU.forEach(c => c.items.forEach(i => { n += (QTY[i.id] || 0); }));
+      PIZZA.forEach((tier, ti) => tier.items.forEach(name => {
+        ['M', 'L', 'XL', 'Family'].forEach(sz => { n += (PZZ[`${ti}_${name}_${sz}`] || 0); });
+      }));
+      return n;
+    }
+
+    // ══════════════════════════════════════════
+    // RENDER TALLY
+    // ══════════════════════════════════════════
+    function renderTally() {
+      const el = document.getElementById('tallyContent');
+      let h = '';
+
+      MENU.forEach(cat => {
+        h += `<div class="slabel">${cat.cat}</div>`;
+        cat.items.forEach(item => {
+          const q = QTY[item.id] || 0;
+          h += `<div class="icard">
+        <div class="iinfo"><div class="iname">${item.name}</div><div class="iprice">${P(item.price)} each</div></div>
+        <div class="qctrl">
+          <button class="qbtn m" onclick="chq('${item.id}',-1)">−</button>
+          <div class="qval${q ? ` nz` : ``}" id="qv_${item.id}">${q}</div>
+          <button class="qbtn p" onclick="chq('${item.id}',1)">+</button>
+        </div></div>`;
+        });
+      });
+
+      // Pizza sections
+      PIZZA.forEach((tier, ti) => {
+        const sizes = Object.entries(tier.prices);
+        h += `<div class="slabel">${tier.tier}</div>`;
+        h += `<div class="pizza-grid">`;
+        h += `<div class="pizza-hdr"><span>${tier.tier.split('—')[1].trim()}</span><div class="pizza-sizes">${sizes.map(([s, p]) => `<span class="pizza-size-badge">${s} ${P(p)}</span>`).join('')}</div></div>`;
+        tier.items.forEach(name => {
+          h += `<div class="pizza-item"><div class="pizza-item-name">${name}</div><div class="pizza-sizes-row">`;
+          sizes.forEach(([sz, price]) => {
+            const k = `${ti}_${name}_${sz}`;
+            const q = PZZ[k] || 0;
+            h += `<div class="pizza-size-ctrl">
+          <div class="psz-label">${sz}</div>
+          <div class="psz-price">${P(price)}</div>
+          <div class="psz-ctrl">
+            <button class="psz-btn m" onclick="chpz('${k}',-1)">−</button>
+            <div class="psz-val${q ? ` nz` : ``}" id="pzv_${k.replace(/ /g, '__')}">${q}</div>
+            <button class="psz-btn p" onclick="chpz('${k}',1)">+</button>
+          </div></div>`;
+          });
+          h += `</div></div>`;
+        });
+        h += `</div>`;
+      });
+
+      el.innerHTML = h;
+      updBbar();
+    }
+
+    function chq(id, d) {
+      QTY[id] = Math.max(0, (QTY[id] || 0) + d);
+      const el = document.getElementById('qv_' + id);
+      if (el) { el.textContent = QTY[id]; el.className = 'qval' + (QTY[id] ? ' nz' : ''); }
+      updBbar();
+    }
+
+    function chpz(k, d) {
+      PZZ[k] = Math.max(0, (PZZ[k] || 0) + d);
+      const safeK = k.replace(/ /g, '__');
+      const el = document.getElementById('pzv_' + safeK);
+      if (el) { el.textContent = PZZ[k]; el.className = 'psz-val' + (PZZ[k] ? ' nz' : ''); }
+      updBbar();
+    }
+
+    function updBbar() {
+      const t = getExpectedSales();
+      document.getElementById('bbarAmt').textContent = P(t);
+      document.getElementById('procBtn').disabled = getTotalSold() === 0;
+    }
+
+    // ══════════════════════════════════════════
+    // CASHOUT
+    // ══════════════════════════════════════════
+    function toCashout() {
+      go('cashout');
+      document.getElementById('cashInp').value = '';
+      document.getElementById('gcashInp').value = '';
+      calcVar();
+    }
+
+    function calcVar() {
+      const exp = getExpectedSales();
+      const cash = parseFloat(document.getElementById('cashInp').value) || 0;
+      const gc = parseFloat(document.getElementById('gcashInp').value) || 0;
+      const total = cash + gc;
+      const v = total - exp;
+      document.getElementById('sumExp').textContent = P(exp);
+      document.getElementById('sumCash').textContent = P(cash);
+      document.getElementById('sumGcash').textContent = P(gc);
+      document.getElementById('sumTotal').textContent = P(total);
+      const ne = document.getElementById('varNum'), st = document.getElementById('varStatus');
+      ne.textContent = P(Math.abs(v));
+      if (!cash && !gc) { ne.className = 'var-num bal'; st.textContent = 'Enter remittance to check'; st.style.color = 'var(--muted)'; }
+      else if (v === 0) { ne.className = 'var-num bal'; st.textContent = 'Perfect Balance'; st.style.color = 'var(--green)'; }
+      else if (v < 0) { ne.className = 'var-num short'; st.textContent = `Short by ${P(Math.abs(v))}`; st.style.color = 'var(--red)'; }
+      else { ne.className = 'var-num over'; st.textContent = `Over by ${P(v)}`; st.style.color = 'var(--blue)'; }
+    }
+
+    // ══════════════════════════════════════════
+    // SUBMIT SHIFT
+    // ══════════════════════════════════════════
+    function submitShift() {
+      const btn = document.querySelector('.submit-btn');
+      btn.disabled = true; btn.textContent = 'Processing...';
+      const exp = getExpectedSales();
+      const cash = parseFloat(document.getElementById('cashInp').value) || 0;
+      const gc = parseFloat(document.getElementById('gcashInp').value) || 0;
+      const total = cash + gc, variance = total - exp;
+      const staff = document.getElementById('staffName').value || 'Staff';
+      const shiftLabel = document.getElementById('shiftLabel').value;
+
+      // Build sold list
+      const sold = [];
+      MENU.forEach(c => c.items.forEach(i => {
+        const q = QTY[i.id] || 0;
+        if (q > 0) {
+          const info = getIngsAndStockForSoldItem(i.id, q, DB.inventory);
+          sold.push({ id: i.id, cat: c.cat, name: i.name, price: i.price, qty: q, sub: q * i.price, ingredientsUsed: info.used });
+        }
+      }));
+      PIZZA.forEach((tier, ti) => tier.items.forEach(name => {
+        ['M', 'L', 'XL', 'Family'].forEach(sz => {
+          const k = `${ti}_${name}_${sz}`, q = PZZ[k] || 0;
+          if (q > 0) {
+            const info = getIngsAndStockForSoldItem(k, q, DB.inventory);
+            sold.push({ id: k, cat: tier.tier, name: `${name} (${sz})`, price: tier.prices[sz], qty: q, sub: q * tier.prices[sz], ingredientsUsed: info.used });
+          }
+        });
+      }));
+
+      // Deduct inventory (simple mapping)
+      const deductions = calcDeductions();
+      Object.entries(deductions).forEach(([k, v]) => {
+        if (DB.inventory[k]) DB.inventory[k].qty = Math.max(0, DB.inventory[k].qty - v);
+      });
+
+      const entry = {
+        shiftNum: DB.shiftNum, shiftLabel, date: new Date().toISOString(),
+        staff, exp, cash, gc, total, variance, sold, deductions,
+        inventorySnapshot: JSON.parse(JSON.stringify(DB.inventory))
+      };
+      DB.log.unshift(entry);
+      DB.shiftNum++;
+      saveDB();
+
+      lastXlsxData = entry;
+
+      const vm = variance === 0 ? 'Perfect balance — ₱0 variance.' : variance < 0 ? `Short by ${P(Math.abs(variance))}.` : `Over by ${P(variance)}.`;
+
+      generateXlsx(entry, true);
+      document.getElementById('successMsg').textContent = `${vm} Inventory updated. Shift ${DB.shiftNum} can now begin.`;
+      QTY = {}; PZZ = {};
+      go('success');
+      btn.disabled = false; btn.textContent = 'Submit & Export Shift Report';
+    }
+
+    const SULIT_MEALS = ['reg_burger', 'cheeseburger', 'egg_sand', 'eggbacon'];
+
+    function calcDeductions() {
+      const d = {};
+      const add = (k, v) => { d[k] = (d[k] || 0) + v; };
+      const q = id => {
+        const multiplier = SULIT_MEALS.includes(id) ? 2 : 1;
+        return (QTY[id] || 0) * multiplier;
+      };
+      // Sulit/Burgers
+      add('buns', q('reg_burger') + q('cheeseburger') + q('deluxe') + q('aloha') + q('meaty') + q('supreme') + q('hotdog_sand') + q('kingdog') + q('cheesey_king'));
+      add('patties_sm', q('reg_burger') + q('cheeseburger'));
+      add('patties_lg', q('deluxe') + q('aloha') + q('meaty') + q('supreme'));
+      add('eggs', q('egg_sand') + q('eggbacon') + q('tapsilog') + q('tocilog') + q('porksilog') + q('chixsilog') + q('hotsilog') + q('bacon_silog') + q('xtra_egg'));
+      add('bacon', q('eggbacon') + q('bacon_silog') + q('xtra_bacon20') + q('xtra_bacon60'));
+      add('hotdog', q('hotdog_sand') + q('hotsilog'));
+      add('hungarian_s', q('hungarian') + q('kingdog') + q('cheesey_king') + q('hungarian_rice') + q('xtra_hungarian') + q('xtra_halfhung'));
+      add('fries', q('fries_combo') + q('all_fries'));
+      add('cheestix', q('chstx_combo') + q('all_chstx'));
+      add('tapa', q('tapsilog') + q('xtra_tapa'));
+      add('tocino', q('tocilog') + q('xtra_tocino'));
+      add('pork', q('porksilog') + q('xtra_porkchop'));
+      add('chicken', q('chixsilog') + q('xtra_chicken'));
+      add('lechon', q('lechon_belly') + q('xtra_lechon'));
+      add('liempo', q('grilled_liempo') + q('xtra_grill_liem'));
+      add('sisig', q('porkbelly_sisig') + q('xtra_sisig'));
+      add('shanghai', q('shanghai_rice') + q('xtra_shanghai'));
+      add('burgersteak', q('burgersteak') + q('xtra_yumburgst'));
+      add('siomai', q('siomai_sm') + q('siomai_lg'));
+      add('coke_mismo', q('coke_mismo'));
+      add('sprite_mismo', q('sprite_mismo'));
+      add('royal_mismo', q('royal_mismo'));
+      add('mtn_dew', q('mtn_dew'));
+      add('mineral', q('mineral'));
+      add('c2', q('c2_solo'));
+      // Pizza dough
+      let pizzaTotal = 0;
+      PIZZA.forEach((tier, ti) => tier.items.forEach(name => {
+        ['M', 'L', 'XL', 'Family'].forEach(sz => { pizzaTotal += (PZZ[`${ti}_${name}_${sz}`] || 0); });
+      }));
+      add('pizza_dough', pizzaTotal);
+      return d;
+    }
+
+    // ══════════════════════════════════════════
+    // ITEM INGREDIENTS MAPPING & HELPERS
+    // ══════════════════════════════════════════
+    const ITEM_INGREDIENTS = {
+      reg_burger: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'patties_sm', name: 'Patty', factor: 1 }],
+      cheeseburger: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'patties_sm', name: 'Patty', factor: 1 }],
+      egg_sand: [{ key: 'eggs', name: 'Egg', factor: 1 }],
+      eggbacon: [{ key: 'eggs', name: 'Egg', factor: 1 }, { key: 'bacon', name: 'Bacon', factor: 1 }],
+      deluxe: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'patties_lg', name: 'Premium Patty', factor: 1 }],
+      aloha: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'patties_lg', name: 'Premium Patty', factor: 1 }],
+      meaty: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'patties_lg', name: 'Premium Patty', factor: 1 }],
+      supreme: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'patties_lg', name: 'Premium Patty', factor: 1 }],
+      hotdog_sand: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'hotdog', name: 'Hotdog', factor: 1 }],
+      hungarian: [{ key: 'hungarian_s', name: 'Hungarian', factor: 1 }],
+      kingdog: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'hungarian_s', name: 'Hungarian', factor: 1 }],
+      cheesey_king: [{ key: 'buns', name: 'Bun', factor: 1 }, { key: 'hungarian_s', name: 'Hungarian', factor: 1 }],
+      fries_combo: [{ key: 'fries', name: 'Portion Fries', factor: 1 }],
+      chstx_combo: [{ key: 'cheestix', name: 'Portion Cheestix', factor: 1 }],
+      all_fries: [{ key: 'fries', name: 'Portion Fries', factor: 1 }],
+      all_chstx: [{ key: 'cheestix', name: 'Portion Cheestix', factor: 1 }],
+      tapsilog: [{ key: 'eggs', name: 'Egg', factor: 1 }, { key: 'tapa', name: 'Tapa', factor: 1 }],
+      tocilog: [{ key: 'eggs', name: 'Egg', factor: 1 }, { key: 'tocino', name: 'Tocino', factor: 1 }],
+      porksilog: [{ key: 'eggs', name: 'Egg', factor: 1 }, { key: 'pork', name: 'Pork', factor: 1 }],
+      chixsilog: [{ key: 'eggs', name: 'Egg', factor: 1 }, { key: 'chicken', name: 'Chicken', factor: 1 }],
+      hotsilog: [{ key: 'eggs', name: 'Egg', factor: 1 }, { key: 'hotdog', name: 'Hotdog', factor: 1 }],
+      bacon_silog: [{ key: 'eggs', name: 'Egg', factor: 1 }, { key: 'bacon', name: 'Bacon', factor: 1 }],
+      shanghai_rice: [{ key: 'shanghai', name: 'Shanghai', factor: 1 }],
+      hungarian_rice: [{ key: 'hungarian_s', name: 'Hungarian', factor: 1 }],
+      burgersteak: [{ key: 'burgersteak', name: 'Burgersteak', factor: 1 }],
+      grilled_liempo: [{ key: 'liempo', name: 'Liempo', factor: 1 }],
+      lechon_belly: [{ key: 'lechon', name: 'Lechon Belly', factor: 1 }],
+      porkbelly_sisig: [{ key: 'sisig', name: 'Porkbelly Sisig', factor: 1 }],
+      siomai_sm: [{ key: 'siomai', name: 'Siomai', factor: 1 }],
+      siomai_lg: [{ key: 'siomai', name: 'Siomai', factor: 1 }],
+      xtra_rice: [],
+      xtra_halfrice: [],
+      xtra_bigpatty: [{ key: 'patties_lg', name: 'Premium Patty', factor: 1 }],
+      xtra_smpatty: [{ key: 'patties_sm', name: 'Patty', factor: 1 }],
+      xtra_egg: [{ key: 'eggs', name: 'Egg', factor: 1 }],
+      xtra_mushroom: [],
+      xtra_ham: [],
+      xtra_halfhung: [{ key: 'hungarian_s', name: 'Half-Hungarian', factor: 1 }],
+      xtra_bacon20: [{ key: 'bacon', name: 'Bacon', factor: 1 }],
+      xtra_cheese_sl: [],
+      xtra_cheesesauce: [],
+      xtra_veggies: [],
+      xtra_tj_reg: [{ key: 'hotdog', name: 'Hotdog', factor: 1 }],
+      xtra_tj_jumbo: [],
+      xtra_hungarian: [{ key: 'hungarian_s', name: 'Hungarian', factor: 1 }],
+      xtra_tapa: [{ key: 'tapa', name: 'Tapa', factor: 1 }],
+      xtra_tocino: [{ key: 'tocino', name: 'Tocino', factor: 1 }],
+      xtra_porkchop: [{ key: 'pork', name: 'Pork Portion', factor: 1 }],
+      xtra_chicken: [{ key: 'chicken', name: 'Chicken', factor: 1 }],
+      xtra_bacon60: [{ key: 'bacon', name: 'Bacon', factor: 1 }],
+      xtra_shanghai: [{ key: 'shanghai', name: 'Shanghai', factor: 1 }],
+      xtra_yumburgst: [{ key: 'burgersteak', name: 'Burgersteak', factor: 1 }],
+      xtra_grill_liem: [{ key: 'liempo', name: 'Liempo', factor: 1 }],
+      xtra_lechon: [{ key: 'lechon', name: 'Lechon Belly', factor: 1 }],
+      xtra_sisig: [{ key: 'sisig', name: 'Porkbelly Sisig', factor: 1 }],
+      ga_soda: [],
+      straw_soda: [],
+      coke_mismo: [{ key: 'coke_mismo', name: 'Bottle Coke Mismo', factor: 1 }],
+      sprite_mismo: [{ key: 'sprite_mismo', name: 'Bottle Sprite Mismo', factor: 1 }],
+      royal_mismo: [{ key: 'royal_mismo', name: 'Bottle Royal Mismo', factor: 1 }],
+      mtn_dew: [{ key: 'mtn_dew', name: 'Bottle Mt Dew', factor: 1 }],
+      c2_solo: [{ key: 'c2', name: 'Bottle C2', factor: 1 }],
+      mineral: [{ key: 'mineral', name: 'Bottle Water', factor: 1 }]
+    };
+
+    function pluralize(name, val) {
+      if (val === 1) return name;
+      if (name.startsWith('Bottle ')) return name.replace('Bottle', 'Bottles');
+      if (name.startsWith('Portion ')) return name.replace('Portion', 'Portions');
+      if (name.startsWith('Cup ')) return name.replace('Cup', 'Cups');
+      if (name.startsWith('Half-Cup ')) return name.replace('Half-Cup', 'Half-Cups');
+      if (name === 'Bacon') return 'Bacon';
+      if (name === 'Hungarian') return 'Hungarian';
+      if (name === 'Rice') return 'Rice';
+      if (name === 'Tapa') return 'Tapa';
+      if (name === 'Tocino') return 'Tocino';
+      if (name === 'Pork') return 'Pork';
+      if (name === 'Chicken') return 'Chicken';
+      if (name === 'Liempo') return 'Liempo';
+      if (name === 'Lechon Belly') return 'Lechon Belly';
+      if (name === 'Porkbelly Sisig') return 'Porkbelly Sisig';
+      if (name === 'Shanghai') return 'Shanghai';
+      if (name === 'Burgersteak') return 'Burgersteak';
+      if (name === 'Siomai') return 'Siomai';
+      if (name === 'Pizza Dough') return 'Pizza Dough';
+      if (name.endsWith('y')) return name.slice(0, -1) + 'ies';
+      return name + 's';
+    }
+
+    function getIngsAndStockForSoldItem(itemId, qty, inventory) {
+      let ingList = [];
+      let stockList = [];
+      let ings = [];
+      if (itemId && (itemId.startsWith('0_') || itemId.startsWith('1_'))) {
+        ings = [{ key: 'pizza_dough', name: 'Pizza Dough', factor: 1 }];
+      } else {
+        ings = ITEM_INGREDIENTS[itemId] || [];
+      }
+
+      const multiplier = SULIT_MEALS.includes(itemId) ? 2 : 1;
+
+      ings.forEach(ing => {
+        const usedQty = Math.round(ing.factor * qty * multiplier * 100) / 100;
+        const ingItem = inventory[ing.key];
+        const usedName = pluralize(ing.name, usedQty);
+        ingList.push(`${usedQty} ${usedName}`);
+
+        if (ingItem) {
+          const remainingName = pluralize(ing.name, ingItem.qty);
+          stockList.push(`${ingItem.qty} ${remainingName}`);
+        } else {
+          stockList.push('N/A');
+        }
+      });
+
+      return {
+        used: ingList.join(', ') || 'None',
+        remaining: stockList.join(', ') || 'N/A'
+      };
+    }
+
+
+
+    // ══════════════════════════════════════════
+    // XLSX EXPORT — matches Uncle Belly format
+    // ══════════════════════════════════════════
+    function generateXlsx(entry, autoDownload) {
+      const WB = XLSX.utils.book_new();
+      const dateStr = new Date(entry.date).toLocaleDateString('en-PH', { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+      const borderStyle = {
+        top: { style: "thin", color: { rgb: "D3D3D3" } },
+        bottom: { style: "thin", color: { rgb: "D3D3D3" } },
+        left: { style: "thin", color: { rgb: "D3D3D3" } },
+        right: { style: "thin", color: { rgb: "D3D3D3" } }
+      };
+
+      const headerStyle = {
+        font: { name: "Arial", sz: 10, bold: true, color: { rgb: "FFFFFF" } },
+        fill: { fgColor: { rgb: "1F4E78" } },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: borderStyle
+      };
+
+      function cell(value, type, style, format) {
+        return {
+          v: value,
+          t: type || (typeof value === 'number' ? 'n' : 's'),
+          s: style || {},
+          z: format || undefined
+        };
+      }
+
+      function dataStyle(colIdx, isAlternate) {
+        const bg = isAlternate ? "F2F4F8" : "FFFFFF";
+        let align = "left";
+        if (colIdx === 0 || colIdx === 3) align = "center";
+        else if (colIdx === 2 || colIdx === 4) align = "right";
+
+        return {
+          font: { name: "Arial", sz: 10 },
+          fill: { fgColor: { rgb: bg } },
+          alignment: { horizontal: align, vertical: "center", wrapText: (colIdx >= 5) },
+          border: borderStyle
+        };
+      }
+
+      function invDataStyle(colIdx, isAlternate) {
+        const bg = isAlternate ? "F2F4F8" : "FFFFFF";
+        let align = "center";
+        if (colIdx === 0) align = "left";
+
+        return {
+          font: { name: "Arial", sz: 10 },
+          fill: { fgColor: { rgb: bg } },
+          alignment: { horizontal: align, vertical: "center" },
+          border: borderStyle
+        };
+      }
+
+      // ── SHEET 1: Shift Report ──
+      const rows = [];
+      const merges = [];
+
+      // Title Block
+      rows.push([
+        cell("UNCLE BELLY MUZON", "s", { font: { name: "Arial", sz: 14, bold: true } }),
+        "", "", "",
+        cell("Date:", "s", { font: { name: "Arial", bold: true }, alignment: { horizontal: "right" } }),
+        cell(dateStr, "s", { font: { name: "Arial" } })
+      ]);
+      merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } });
+
+      rows.push([
+        cell("DIGITAL SHIFT SALES & INVENTORY REPORT", "s", { font: { name: "Arial", sz: 10, bold: true } }),
+        "", "", "",
+        cell("Shift:", "s", { font: { name: "Arial", bold: true }, alignment: { horizontal: "right" } }),
+        cell(entry.shiftLabel, "s", { font: { name: "Arial" } })
+      ]);
+      merges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 3 } });
+
+      rows.push(["", "", "", "", "", ""]);
+
+      // Headers
+      const headers = ["Category", "Menu Item", "Price", "Qty Sold", "Subtotal Sales", "Ingredients Used"];
+      rows.push(headers.map(h => cell(h, "s", headerStyle)));
+
+      // Data Rows
+      let currentCat = null;
+      let catStartIdx = -1;
+      let catGroupIdx = 0;
+
+      entry.sold.forEach((item, idx) => {
+        const currentRowIdx = 4 + idx;
+
+        if (item.cat !== currentCat) {
+          if (currentCat !== null) {
+            catGroupIdx++;
+            // Merge completed category block
+            if ((currentRowIdx - 1) > catStartIdx) {
+              merges.push({
+                s: { r: catStartIdx, c: 0 },
+                e: { r: currentRowIdx - 1, c: 0 }
+              });
+            }
+          }
+          currentCat = item.cat;
+          catStartIdx = currentRowIdx;
+        }
+
+        const isAlt = catGroupIdx % 2 === 1;
+        const info = getIngsAndStockForSoldItem(item.id, item.qty, entry.inventorySnapshot || DB.inventory);
+
+        rows.push([
+          cell(item.cat, "s", dataStyle(0, isAlt)),
+          cell(item.name, "s", dataStyle(1, isAlt)),
+          cell(item.price, "n", dataStyle(2, isAlt), "₱#,##0.00"),
+          cell(item.qty, "n", dataStyle(3, isAlt), "#,##0"),
+          cell(item.sub, "n", dataStyle(4, isAlt), "₱#,##0.00"),
+          cell(info.used, "s", dataStyle(5, isAlt))
+        ]);
+      });
+
+      // Handle last category group merge
+      if (currentCat !== null && (4 + entry.sold.length - 1) > catStartIdx) {
+        merges.push({
+          s: { r: catStartIdx, c: 0 },
+          e: { r: 4 + entry.sold.length - 1, c: 0 }
+        });
+      }
+
+      // Total Expected Sales
+      const doubleBottomBorder = {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "double", color: { rgb: "000000" } }
+      };
+      rows.push(["", "", "", "", "", ""]);
+      rows.push([
+        cell("", "s"),
+        cell("TOTAL EXPECTED SALES", "s", { font: { name: "Arial", bold: true }, alignment: { horizontal: "right" }, border: doubleBottomBorder }),
+        cell("", "s"),
+        cell("", "s"),
+        cell(entry.exp, "n", { font: { name: "Arial", bold: true }, border: doubleBottomBorder }, "₱#,##0.00"),
+        cell("", "s")
+      ]);
+
+      rows.push(["", "", "", "", "", ""]);
+      rows.push([
+        cell("SHIFT FINANCIAL SUMMARY", "s", { font: { name: "Arial", sz: 11, bold: true, color: { rgb: "1F4E78" } } }),
+        "", "", "", "", ""
+      ]);
+
+      const summaryRows = [
+        { label: "Expected Sales (From Menu Grid):", val: entry.exp },
+        { label: "Actual Cash Collected:", val: entry.cash },
+        { label: "Actual GCash Collected:", val: entry.gc },
+        { label: "Total Remitted:", val: entry.total, isBold: true },
+        { label: "Variance (Over/Short):", val: entry.variance, isBold: true }
+      ];
+
+      summaryRows.forEach(sr => {
+        const lblStyle = { font: { name: "Arial", sz: 10, bold: sr.isBold || false } };
+        const valStyle = {
+          font: { name: "Arial", sz: 10, bold: sr.isBold || false },
+          alignment: { horizontal: "right" }
+        };
+        if (sr.label.startsWith("Total") || sr.label.startsWith("Variance")) {
+          valStyle.border = { top: { style: "thin", color: { rgb: "000000" } } };
+        }
+        if (sr.label.startsWith("Variance")) {
+          if (sr.val === 0) {
+            valStyle.font.color = { rgb: "30D158" }; // Green (Balanced)
+          } else if (sr.val < 0) {
+            valStyle.font.color = { rgb: "FF453A" }; // Red (Short)
+          } else {
+            valStyle.font.color = { rgb: "0A84FF" }; // Blue (Over)
+          }
+        }
+        rows.push([
+          cell(sr.label, "s", lblStyle),
+          "", "", "",
+          cell(sr.val, "n", valStyle, "₱#,##0.00"),
+          ""
+        ]);
+      });
+
+      rows.push(["", "", "", "", "", ""]);
+      rows.push([cell(`Reported By: ${entry.staff} (Staff)`, "s", { font: { name: "Arial", italic: true } }), "", "", "", "", ""]);
+      rows.push([cell(`Status: Submitted & Stock Deducted`, "s", { font: { name: "Arial", italic: true } }), "", "", "", "", ""]);
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 20 }, { wch: 26 }, { wch: 10 }, { wch: 10 }, { wch: 16 }, { wch: 36 }];
+      ws['!merges'] = merges;
+      XLSX.utils.book_append_sheet(WB, ws, "Shift Report");
+
+      // ── SHEET 2: Inventory ──
+      const invRows = [];
+      invRows.push([
+        cell("INVENTORY — After Shift " + entry.shiftNum, "s", { font: { name: "Arial", sz: 12, bold: true } }),
+        "", "", ""
+      ]);
+      invRows.push(["", "", "", ""]);
+      invRows.push([
+        cell("Ingredient", "s", headerStyle),
+        cell("Unit", "s", headerStyle),
+        cell("Qty Remaining", "s", headerStyle),
+        cell("Low Stock?", "s", headerStyle)
+      ]);
+
+      const snap = entry.inventorySnapshot || DB.inventory;
+      Object.values(snap).forEach((item, idx) => {
+        const isAlt = idx % 2 === 1;
+        const isLow = item.qty <= item.low;
+        const lowText = isLow ? "⚠ LOW" : "OK";
+        const lowStyle = {
+          font: { name: "Arial", sz: 10, bold: isLow, color: { rgb: isLow ? "FF453A" : "30D158" } },
+          fill: { fgColor: { rgb: isAlt ? "F2F4F8" : "FFFFFF" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: borderStyle
+        };
+
+        invRows.push([
+          cell(item.name, "s", invDataStyle(0, isAlt)),
+          cell(item.unit, "s", invDataStyle(1, isAlt)),
+          cell(item.qty, "n", invDataStyle(2, isAlt), "#,##0"),
+          cell(lowText, "s", lowStyle)
+        ]);
+      });
+
+      const ws2 = XLSX.utils.aoa_to_sheet(invRows);
+      ws2['!cols'] = [{ wch: 24 }, { wch: 8 }, { wch: 16 }, { wch: 12 }];
+      XLSX.utils.book_append_sheet(WB, ws2, "Inventory");
+
+      const fname = `UnceBelly_Shift${entry.shiftNum}_${dateStr.replace(/\//g, '-')}.xlsx`;
+      if (autoDownload) XLSX.writeFile(WB, fname);
+      return { WB, fname };
+    }
+
+    function downloadLastXlsx() {
+      if (lastXlsxData) {
+        const { WB, fname } = generateXlsx(lastXlsxData, false);
+        XLSX.writeFile(WB, fname);
+      }
+    }
+
+    // ══════════════════════════════════════════
+    // INVENTORY SCREEN
+    // ══════════════════════════════════════════
+    function renderInv() {
+      const last = DB.log[0];
+      let h = '';
+      h += `<div class="slabel">Current Stock</div>`;
+      h += `<div style="background:var(--surface);border-radius:var(--r);padding:14px;margin-bottom:12px;font-size:12px;color:var(--muted);line-height:1.6;">Edit starting stock here at the beginning of a shift or after restocking.</div>`;
+      Object.entries(DB.inventory).forEach(([k, item]) => {
+        const ded = last?.deductions?.[k] || 0;
+        const low = item.qty <= item.low;
+        h += `<div class="inv-edit-row">
+      <div class="inv-l"><div><div class="inv-n">${item.name}</div><div class="inv-u">${item.unit}${ded ? ` · −${ded} last shift` : ''}</div></div></div>
+      <input class="inv-edit-inp${low ? ' style=border-color:var(--red)' : ''}" type="number" min="0" value="${item.qty}" data-key="${k}" oninput="updInvVal('${k}',this.value)">
+    </div>`;
+      });
+      h += `<button class="save-inv-btn" onclick="saveInv()">Save Stock Changes</button>`;
+      document.getElementById('invContent').innerHTML = h;
+    }
+
+    function updInvVal(k, v) { DB.inventory[k].qty = parseInt(v) || 0; }
+    function saveInv() { saveDB(); alert('Stock saved!'); }
+
+    // ══════════════════════════════════════════
+    // LOG SCREEN
+    // ══════════════════════════════════════════
+    function renderLog() {
+      let h = '';
+
+      if (!DB.log.length) {
+        h += `<div class="empty"><p>No shifts submitted yet.<br>Complete a shift to see the log.</p></div>`;
+      } else {
+        h += `<div class="slabel">Shift History</div>`;
+        DB.log.forEach(e => {
+          const dt = new Date(e.date);
+          const ts = dt.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) + ' ' + dt.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
+          const vc = e.variance === 0 ? 'var(--green)' : e.variance < 0 ? 'var(--red)' : 'var(--blue)';
+          const vp = e.variance > 0 ? '+' : '';
+          h += `<div class="log-card">
+        <div class="log-hdr">
+          <span class="log-shift">Shift ${e.shiftNum} — ${e.shiftLabel}</span>
+          <button class="dl-btn" onclick="reDownload(${DB.log.indexOf(e)})">Download xlsx</button>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:6px;">${ts} · ${e.staff}</div>
+        <div class="log-stats">
+          <div><div class="log-sl">Sales</div><div class="log-sv">${P(e.exp)}</div></div>
+          <div><div class="log-sl">Remitted</div><div class="log-sv">${P(e.total)}</div></div>
+          <div><div class="log-sl">Variance</div><div class="log-sv" style="color:${vc}">${vp}${P(e.variance)}</div></div>
+        </div>
+        <div class="log-items">${e.sold.map(s => `<span class="log-tag">${s.qty}× ${s.name}</span>`).join('')}</div>
+      </div>`;
+        });
+      }
+      document.getElementById('logContent').innerHTML = h;
+    }
+
+    function reDownload(idx) {
+      const entry = DB.log[idx];
+      if (!entry) return;
+      // restore inventory at time of export as best-effort
+      generateXlsx(entry, true);
+    }
+
+    // ══════════════════════════════════════════
+    // NAVIGATION
+    // ══════════════════════════════════════════
+    const SCREENS = ['Tally', 'Cashout', 'Inv', 'Log', 'Success'];
+    function go(screen) {
+      SCREENS.forEach(s => {
+        document.getElementById('s' + s).classList.remove('active');
+        const btn = document.getElementById('n' + s);
+        if (btn) btn.classList.remove('active');
+      });
+      const id = 's' + screen.charAt(0).toUpperCase() + screen.slice(1);
+      document.getElementById(id)?.classList.add('active');
+      const nid = 'n' + screen.charAt(0).toUpperCase() + screen.slice(1);
+      document.getElementById(nid)?.classList.add('active');
+      document.getElementById('bbar').style.display = screen === 'tally' ? 'flex' : 'none';
+      document.getElementById('hdrShift').textContent = 'Shift ' + DB.shiftNum;
+      if (screen === 'tally') renderTally();
+      else if (screen === 'inv') renderInv();
+      else if (screen === 'log') renderLog();
+      else if (screen === 'cashout') {
+        document.getElementById('nCashout').disabled = false;
+        calcVar();
+      }
+    }
+
+    function startNew() { QTY = {}; PZZ = {}; go('tally'); document.getElementById('nCashout').disabled = true; }
+
+    // INIT
+    go('tally');
+  </script>
+</body>
+
+</html>
